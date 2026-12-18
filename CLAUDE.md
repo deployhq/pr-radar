@@ -214,6 +214,7 @@ The extension works fully without DeployHQ. This integration is entirely opt-in 
 - **CWS publish**: Triggered on `v*` tags via `chrome-webstore-upload-cli`
 - **Firefox publish**: Triggered on `v*` tags via `web-ext sign --channel listed`
 - **Edge publish**: Triggered on `v*` tags via `edge-webstore-upload`
+- **Store independence / retry**: each store upload runs even if another failed (the job still fails). Retry specific stores without re-tagging: `gh workflow run publish.yml -f tag=vX.Y.Z -f stores=firefox,edge`
 - **Secrets needed (Chrome)**: `CWS_EXTENSION_ID`, `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`
 - **Secrets needed (Firefox)**: `AMO_JWT_ISSUER`, `AMO_JWT_SECRET`
 - **Secrets needed (Edge)**: `EDGE_PRODUCT_ID`, `EDGE_CLIENT_ID`, `EDGE_API_KEY`

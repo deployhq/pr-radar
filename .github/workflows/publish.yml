@@ -4,13 +4,39 @@ on:
   push:
     tags:
       - 'v*'
+  # Retry a release for specific stores, e.g. when one store's credentials
+  # were broken during the tag-triggered run and the others already published.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish (e.g. v0.9.0)
+        required: true
+      stores:
+        description: Comma-separated stores to publish to (chrome, firefox, edge)
+        required: true
+        default: chrome,firefox,edge
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  STORES: ${{ inputs.stores || 'chrome,firefox,edge' }}
 
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Validate inputs
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '$TAG' is not of the form vX.Y.Z"
+            exit 1
+          fi
+          # Wrap in commas so each store matches exactly: ",chrome,firefox,".
+          echo "STORES=,$(tr -d ' ' <<<"$STORES")," >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
 
       - uses: actions/setup-node@v4
         with:
@@ -21,7 +47,7 @@ jobs:
 
       - name: Sync version from tag
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${TAG#v}"
           echo "Setting version to $VERSION"
           npm pkg set version="$VERSION"
           sed -i "s/\"version\": \".*\"/\"version\": \"$VERSION\"/" manifest.json
@@ -42,9 +68,13 @@ jobs:
         run: cd dist-firefox && zip -r ../extension-firefox.zip .
 
       - name: Create Edge ZIP
+        id: package
         run: cd dist-edge && zip -r ../extension-edge.zip .
 
+      # Each store step runs even if an earlier store failed, so one store's
+      # broken credentials never block the others; the job still ends failed.
       - name: Upload & publish to Chrome Web Store
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && contains(env.STORES, ',chrome,') }}
         run: npx chrome-webstore-upload-cli@3 upload --auto-publish --source extension-chrome.zip
         env:
           EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
@@ -53,12 +83,14 @@ jobs:
           REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
 
       - name: Upload & publish to Firefox Add-ons
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && contains(env.STORES, ',firefox,') }}
         run: npx web-ext sign --source-dir dist-firefox --channel listed --approval-timeout 0
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
 
       - name: Upload & publish to Edge Add-ons
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && contains(env.STORES, ',edge,') }}
         run: |
           set +e
           npx --yes --package=edge-webstore-upload@1.0.0 edge-upload \
@@ -78,7 +110,7 @@ jobs:
           # a soft warning so the GitHub Release step still runs. Publish manually
           # from Partner Center once the prior submission clears.
           if grep -q 'InProgressSubmission' edge-output.txt; then
-            echo "::warning title=Edge publish skipped::A previous Edge submission is still in review. The ${GITHUB_REF_NAME} package was uploaded successfully; publish manually via Edge Partner Center once the prior submission clears."
+            echo "::warning title=Edge publish skipped::A previous Edge submission is still in review. The ${TAG} package was uploaded successfully; publish manually via Edge Partner Center once the prior submission clears."
             exit 0
           fi
 
@@ -91,6 +123,7 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.TAG }}
           files: |
             extension-chrome.zip
             extension-firefox.zip

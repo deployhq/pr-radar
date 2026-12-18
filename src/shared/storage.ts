@@ -52,7 +52,7 @@ const DEFAULT_SETTINGS: Settings = {
 };
 
 export async function getSettings(): Promise<Settings> {
-  const result = await chrome.storage.local.get(SETTINGS_KEY);
+  const result = await chrome.storage.local.get<Record<string, Partial<Settings> | undefined>>(SETTINGS_KEY);
   return { ...DEFAULT_SETTINGS, ...result[SETTINGS_KEY] };
 }
 
@@ -66,7 +66,7 @@ export async function saveSettings(settings: Partial<Settings>): Promise<void> {
 // === Accounts ===
 
 export async function getAccounts(): Promise<PlatformAccount[]> {
-  const result = await chrome.storage.local.get(ACCOUNTS_KEY);
+  const result = await chrome.storage.local.get<Record<string, PlatformAccount[] | undefined>>(ACCOUNTS_KEY);
   return result[ACCOUNTS_KEY] ?? [];
 }
 
@@ -96,7 +96,7 @@ export async function getAccount(platform: Platform): Promise<PlatformAccount | 
 // === Watched repos ===
 
 export async function getWatchedRepos(): Promise<WatchedRepo[]> {
-  const result = await chrome.storage.local.get(REPOS_KEY);
+  const result = await chrome.storage.local.get<Record<string, WatchedRepo[] | undefined>>(REPOS_KEY);
   return result[REPOS_KEY] ?? [];
 }
 
@@ -128,7 +128,7 @@ export interface AvailableReposCache {
 }
 
 export async function getCachedAvailableRepos(): Promise<AvailableReposCache | null> {
-  const result = await chrome.storage.local.get(AVAILABLE_REPOS_CACHE_KEY);
+  const result = await chrome.storage.local.get<Record<string, AvailableReposCache | undefined>>(AVAILABLE_REPOS_CACHE_KEY);
   return result[AVAILABLE_REPOS_CACHE_KEY] ?? null;
 }
 
@@ -156,7 +156,7 @@ export async function setAvailableReposProgress(progress: AvailableReposProgress
 }
 
 export async function getAvailableReposProgress(): Promise<AvailableReposProgress | null> {
-  const result = await chrome.storage.local.get(AVAILABLE_REPOS_PROGRESS_KEY);
+  const result = await chrome.storage.local.get<Record<string, AvailableReposProgress | undefined>>(AVAILABLE_REPOS_PROGRESS_KEY);
   return result[AVAILABLE_REPOS_PROGRESS_KEY] ?? null;
 }
 
@@ -166,13 +166,13 @@ import type { PullRequest } from './types';
 
 const PR_CACHE_KEY = 'pr_radar_pr_cache';
 
-interface PRCache {
+export interface PRCache {
   prs: PullRequest[];
   updatedAt: number;
 }
 
 export async function getCachedPRs(): Promise<PRCache | null> {
-  const result = await chrome.storage.local.get(PR_CACHE_KEY);
+  const result = await chrome.storage.local.get<Record<string, PRCache | undefined>>(PR_CACHE_KEY);
   return result[PR_CACHE_KEY] ?? null;
 }
 
@@ -188,7 +188,7 @@ const DEPLOYHQ_ACCOUNT_KEY = 'pr_radar_deployhq';
 const DEPLOYHQ_MAPPING_KEY = 'pr_radar_deployhq_mapping';
 
 export async function getDeployHQAccount(): Promise<DeployHQAccount | null> {
-  const result = await chrome.storage.local.get(DEPLOYHQ_ACCOUNT_KEY);
+  const result = await chrome.storage.local.get<Record<string, DeployHQAccount | undefined>>(DEPLOYHQ_ACCOUNT_KEY);
   return result[DEPLOYHQ_ACCOUNT_KEY] ?? null;
 }
 
@@ -201,7 +201,7 @@ export async function removeDeployHQAccount(): Promise<void> {
 }
 
 export async function getDeployHQRepoMapping(): Promise<Record<string, string>> {
-  const result = await chrome.storage.local.get(DEPLOYHQ_MAPPING_KEY);
+  const result = await chrome.storage.local.get<Record<string, Record<string, string> | undefined>>(DEPLOYHQ_MAPPING_KEY);
   return result[DEPLOYHQ_MAPPING_KEY] ?? {};
 }
 
@@ -212,7 +212,7 @@ export async function saveDeployHQRepoMapping(mapping: Record<string, string>): 
 // === Poll errors & rate limits ===
 
 export async function getPollErrors(): Promise<PollError[]> {
-  const result = await chrome.storage.local.get(POLL_ERRORS_KEY);
+  const result = await chrome.storage.local.get<Record<string, PollError[] | undefined>>(POLL_ERRORS_KEY);
   return result[POLL_ERRORS_KEY] ?? [];
 }
 
@@ -221,8 +221,8 @@ export async function savePollErrors(errors: PollError[]): Promise<void> {
 }
 
 export async function getRateLimits(): Promise<Record<Platform, RateLimitInfo | undefined>> {
-  const result = await chrome.storage.local.get(RATE_LIMITS_KEY);
-  return result[RATE_LIMITS_KEY] ?? {};
+  const result = await chrome.storage.local.get<Record<string, Partial<Record<Platform, RateLimitInfo>> | undefined>>(RATE_LIMITS_KEY);
+  return { github: undefined, gitlab: undefined, bitbucket: undefined, ...result[RATE_LIMITS_KEY] };
 }
 
 export async function saveRateLimits(limits: Record<Platform, RateLimitInfo | undefined>): Promise<void> {
@@ -230,7 +230,7 @@ export async function saveRateLimits(limits: Record<Platform, RateLimitInfo | un
 }
 
 export async function getPollErrorsDismissedAt(): Promise<number> {
-  const result = await chrome.storage.local.get(POLL_ERRORS_DISMISSED_KEY);
+  const result = await chrome.storage.local.get<Record<string, number | undefined>>(POLL_ERRORS_DISMISSED_KEY);
   return result[POLL_ERRORS_DISMISSED_KEY] ?? 0;
 }
 
@@ -239,7 +239,7 @@ export async function dismissPollErrors(): Promise<void> {
 }
 
 export async function getRateLimitDismissedAt(): Promise<number> {
-  const result = await chrome.storage.local.get(RATE_LIMIT_DISMISSED_KEY);
+  const result = await chrome.storage.local.get<Record<string, number | undefined>>(RATE_LIMIT_DISMISSED_KEY);
   return result[RATE_LIMIT_DISMISSED_KEY] ?? 0;
 }
 
@@ -275,7 +275,7 @@ export async function clearAll(): Promise<void> {
 }
 
 export async function getInstallDate(): Promise<number | null> {
-  const result = await chrome.storage.local.get(INSTALL_DATE_KEY);
+  const result = await chrome.storage.local.get<Record<string, number | undefined>>(INSTALL_DATE_KEY);
   return result[INSTALL_DATE_KEY] ?? null;
 }
 
@@ -301,7 +301,7 @@ export async function dismissStarPrompt(): Promise<void> {
 // current version so new users never see "what's new" for the release they
 // installed at.
 export async function getWhatsNewSeenVersion(): Promise<string | null> {
-  const result = await chrome.storage.local.get(WHATS_NEW_SEEN_VERSION_KEY);
+  const result = await chrome.storage.local.get<Record<string, string | undefined>>(WHATS_NEW_SEEN_VERSION_KEY);
   return result[WHATS_NEW_SEEN_VERSION_KEY] ?? null;
 }
 

@@ -48,6 +48,9 @@ export default function StatusBanners() {
   const [errorsDismissedAt, setErrorsDismissedAt] = useState(0);
   const [rateLimitDismissedAt, setRateLimitDismissedAt] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  // Render must stay pure: the clock is read on mount, on storage updates, and
+  // when the earliest low rate-limit window resets (see effect below).
+  const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
     async function load() {
@@ -67,8 +70,12 @@ export default function StatusBanners() {
 
   useEffect(() => {
     function onChange(changes: { [key: string]: chrome.storage.StorageChange }) {
-      if (changes[POLL_ERRORS_KEY]) setErrors(changes[POLL_ERRORS_KEY].newValue ?? []);
-      if (changes[RATE_LIMITS_KEY]) setRateLimits(changes[RATE_LIMITS_KEY].newValue ?? {});
+      setNow(Date.now());
+      if (changes[POLL_ERRORS_KEY]) setErrors((changes[POLL_ERRORS_KEY].newValue as PollError[] | undefined) ?? []);
+      if (changes[RATE_LIMITS_KEY]) {
+        const limits = changes[RATE_LIMITS_KEY].newValue as Partial<Record<Platform, RateLimitInfo>> | undefined;
+        setRateLimits({ github: undefined, gitlab: undefined, bitbucket: undefined, ...limits });
+      }
     }
     chrome.storage.local.onChanged.addListener(onChange);
     return () => chrome.storage.local.onChanged.removeListener(onChange);
@@ -88,11 +95,20 @@ export default function StatusBanners() {
       if (rl.remaining / rl.limit >= RATE_LIMIT_THRESHOLD) continue;
       if (rl.capturedAt <= rateLimitDismissedAt) continue;
       // Reset window has passed — info is stale, ignore
-      if (rl.resetAt < Date.now()) continue;
+      if (rl.resetAt < now) continue;
       result.push(rl);
     }
     return result;
-  }, [rateLimits, rateLimitDismissedAt]);
+  }, [rateLimits, rateLimitDismissedAt, now]);
+
+  // Hide a low rate-limit warning as soon as its window resets, even if no
+  // storage update arrives while the popup stays open.
+  useEffect(() => {
+    if (lowRateLimits.length === 0) return;
+    const nextReset = Math.min(...lowRateLimits.map((rl) => rl.resetAt));
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, nextReset - now) + 1000);
+    return () => clearTimeout(timer);
+  }, [lowRateLimits, now]);
 
   const handleDismissErrors = () => {
     dismissPollErrors();
@@ -167,7 +183,7 @@ export default function StatusBanners() {
                     <li key={`${e.platform}:${e.repoFullName}:${i}`} className="flex items-baseline gap-1.5">
                       <span className="text-gray-500 dark:text-gray-500">{PLATFORM_LABELS[e.platform]}</span>
                       <span className="font-mono truncate flex-1" title={e.repoFullName}>{e.repoFullName}</span>
-                      <span className="text-gray-500 dark:text-gray-500 flex-shrink-0">
+                      <span className="text-gray-500 dark:text-gray-500 shrink-0">
                         {e.status ? `${e.status} \u00B7 ` : ''}{KIND_LABEL[e.kind]}
                       </span>
                     </li>
@@ -178,7 +194,7 @@ export default function StatusBanners() {
             {!errorSummary.allTransient && (
               <button
                 onClick={handleDismissErrors}
-                className="text-gray-400 dark:text-gray-600 hover:text-gray-600 dark:hover:text-gray-400 text-xs leading-none flex-shrink-0 mt-0.5"
+                className="text-gray-400 dark:text-gray-600 hover:text-gray-600 dark:hover:text-gray-400 text-xs leading-none shrink-0 mt-0.5"
                 title="Dismiss"
                 aria-label="Dismiss error banner"
               >
@@ -207,7 +223,7 @@ export default function StatusBanners() {
             </div>
             <button
               onClick={handleDismissRateLimit}
-              className="text-gray-400 dark:text-gray-600 hover:text-gray-600 dark:hover:text-gray-400 text-xs leading-none flex-shrink-0 mt-0.5"
+              className="text-gray-400 dark:text-gray-600 hover:text-gray-600 dark:hover:text-gray-400 text-xs leading-none shrink-0 mt-0.5"
               title="Dismiss"
               aria-label="Dismiss rate limit warning"
             >

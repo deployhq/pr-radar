@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { AppView, DashboardTab, PullRequest, ReviewScope, SortMode, UrgencyCategory } from '@/shared/types';
 import { getWatchedRepos, getCachedPRs, getSettings, saveSettings, getInstallDate, isStarPromptDismissed, dismissStarPrompt, getWhatsNewSeenVersion, setWhatsNewSeenVersion } from '@/shared/storage';
+import type { PRCache } from '@/shared/storage';
 import { STORE_URL, GITHUB_REPO_URL } from '@/shared/constants';
 import { isSummarizerSupported } from '@/shared/ai/summarizer';
 import { isInReviewTab, matchesReviewScope } from '@/shared/review';
@@ -40,6 +41,8 @@ export default function Dashboard({ tab, onNavigate }: DashboardProps) {
   const [longWaitDays, setLongWaitDays] = useState(2);
   const [aiEnabled, setAiEnabled] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  // Clock for row staleness; render must stay pure, so it is refreshed with the data.
+  const [now, setNow] = useState(Date.now);
   const [urgencyFilter, setUrgencyFilter] = useState<UrgencyCategory | null>(null);
   const [sortMode, setSortMode] = useState<SortMode>('default');
   const [reviewScope, setReviewScope] = useState<ReviewScope>('all');
@@ -69,6 +72,7 @@ export default function Dashboard({ tab, onNavigate }: DashboardProps) {
     const cached = await getCachedPRs();
     if (cached && cached.prs.length > 0 && enabledRepos.length > 0) {
       setPRs(cached.prs);
+      setNow(Date.now());
       setLastUpdated(cached.updatedAt);
       return true;
     }
@@ -119,9 +123,10 @@ export default function Dashboard({ tab, onNavigate }: DashboardProps) {
   useEffect(() => {
     function onStorageChange(changes: { [key: string]: chrome.storage.StorageChange }) {
       if (changes['pr_radar_pr_cache']) {
-        const newCache = changes['pr_radar_pr_cache'].newValue;
+        const newCache = changes['pr_radar_pr_cache'].newValue as PRCache | undefined;
         if (newCache && newCache.prs) {
           setPRs(newCache.prs);
+          setNow(Date.now());
           setLastUpdated(newCache.updatedAt);
           setHasWatchedRepos(true);
         }
@@ -169,9 +174,14 @@ export default function Dashboard({ tab, onNavigate }: DashboardProps) {
     setWhatsNewSeenVersion(chrome.runtime.getManifest().version);
   }
 
-  // Reset urgency filter on tab change and persist the active tab
-  useEffect(() => {
+  // Reset urgency filter on tab change (adjusting state during render, not in
+  // an effect, avoids a cascading re-render) and persist the active tab.
+  const [filterTab, setFilterTab] = useState(tab);
+  if (filterTab !== tab) {
+    setFilterTab(tab);
     setUrgencyFilter(null);
+  }
+  useEffect(() => {
     saveSettings({ lastTab: tab });
   }, [tab]);
 
@@ -194,7 +204,12 @@ export default function Dashboard({ tab, onNavigate }: DashboardProps) {
   }, []);
 
   // Reset focused index when list changes
-  useEffect(() => { setFocusedIndex(-1); }, [tab, reviewScope, urgencyFilter, search]);
+  const listKey = `${tab}|${reviewScope}|${urgencyFilter}|${search}`;
+  const [focusListKey, setFocusListKey] = useState(listKey);
+  if (focusListKey !== listKey) {
+    setFocusListKey(listKey);
+    setFocusedIndex(-1);
+  }
 
   // Stack detection runs over the full PR list so parents on other tabs still resolve.
   const stacks = useMemo(() => detectStacks(prs), [prs]);
@@ -208,12 +223,12 @@ export default function Dashboard({ tab, onNavigate }: DashboardProps) {
   }, [prs, stacks, prById]);
 
   // Filter PRs by tab (and, on the Review tab, by assignee scope)
-  const reviewPRs = prs.filter(isInReviewTab);
-  const filteredByTab = tab === 'mine'
+  const reviewPRs = useMemo(() => prs.filter(isInReviewTab), [prs]);
+  const filteredByTab = useMemo(() => (tab === 'mine'
     ? prs.filter((pr) => pr.isAuthor)
     : tab === 'review'
       ? reviewPRs.filter((pr) => matchesReviewScope(pr, reviewScope))
-      : prs;
+      : prs), [prs, reviewPRs, tab, reviewScope]);
 
   // Compute urgency counts from tab-filtered list (before urgency filter)
   const urgencyCounts = useMemo(
@@ -268,7 +283,9 @@ export default function Dashboard({ tab, onNavigate }: DashboardProps) {
 
   // Keyboard navigation
   const filteredRef = useRef(filtered);
-  filteredRef.current = filtered;
+  useEffect(() => {
+    filteredRef.current = filtered;
+  }, [filtered]);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -403,7 +420,7 @@ export default function Dashboard({ tab, onNavigate }: DashboardProps) {
                   onClick={() => handleReviewScope(s.id)}
                   className={`text-[11px] px-2.5 py-0.5 rounded transition-colors ${
                     active
-                      ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 shadow-sm'
+                      ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 shadow-xs'
                       : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                   }`}
                 >
@@ -425,7 +442,7 @@ export default function Dashboard({ tab, onNavigate }: DashboardProps) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           aria-label="Search pull requests"
-          className="flex-1 bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-900 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-600 outline-none focus:border-radar-500"
+          className="flex-1 bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-900 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-600 outline-hidden focus:border-radar-500"
         />
         {/* Refresh button */}
         <button
@@ -481,7 +498,7 @@ export default function Dashboard({ tab, onNavigate }: DashboardProps) {
           </button>
           <button
             onClick={dismissWhatsNew}
-            className="text-gray-400 dark:text-gray-600 hover:text-gray-600 dark:hover:text-gray-400 text-xs leading-none flex-shrink-0"
+            className="text-gray-400 dark:text-gray-600 hover:text-gray-600 dark:hover:text-gray-400 text-xs leading-none shrink-0"
             title="Dismiss"
             aria-label="Dismiss what's new banner"
           >
@@ -503,7 +520,7 @@ export default function Dashboard({ tab, onNavigate }: DashboardProps) {
           </a>
           <button
             onClick={() => { setShowStarBanner(false); dismissStarPrompt(); }}
-            className="text-gray-400 dark:text-gray-600 hover:text-gray-600 dark:hover:text-gray-400 text-xs leading-none flex-shrink-0"
+            className="text-gray-400 dark:text-gray-600 hover:text-gray-600 dark:hover:text-gray-400 text-xs leading-none shrink-0"
             title="Dismiss"
             aria-label="Dismiss star banner"
           >
@@ -602,6 +619,7 @@ export default function Dashboard({ tab, onNavigate }: DashboardProps) {
                   key={pr.id}
                   pr={pr}
                   stalePRDays={stalePRDays}
+                  now={now}
                   pinned={pinnedRepos.has(`${pr.platform}:${pr.repoFullName}`)}
                   onMerged={triggerBackgroundRefresh}
                   focused={i === focusedIndex}

@@ -8,6 +8,8 @@ import PlatformIcon from './PlatformIcon';
 interface PRItemProps {
   pr: PullRequest;
   stalePRDays: number;
+  /** Clock reading from the Dashboard, refreshed whenever PR data arrives. */
+  now: number;
   pinned?: boolean;
   onMerged?: () => void;
   focused?: boolean;
@@ -17,7 +19,7 @@ interface PRItemProps {
   aiEnabled?: boolean;
 }
 
-export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, stackInfo, parentUnmerged, parentNumber, aiEnabled }: PRItemProps) {
+export default function PRItem({ pr, stalePRDays, now, pinned, onMerged, focused, stackInfo, parentUnmerged, parentNumber, aiEnabled }: PRItemProps) {
   const [mergeState, setMergeState] = useState<'idle' | 'confirm' | 'merging' | 'merged' | 'error'>('idle');
   const [mergeError, setMergeError] = useState('');
   const [branchState, setBranchState] = useState<'idle' | 'confirm' | 'deleting' | 'deleted' | 'error'>('idle');
@@ -75,15 +77,21 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
     }
   }
 
+  // Drop the previous TL;DR as soon as its inputs change (adjusting state during
+  // render), so an old summary never shows while the new one is looked up.
+  const tldrKey = tldrEnabled ? summaryCacheKey(pr) : '';
+  const [summaryKey, setSummaryKey] = useState(tldrKey);
+  if (summaryKey !== tldrKey) {
+    setSummaryKey(tldrKey);
+    setSummary(null);
+    setSummaryState('idle');
+  }
+
   // Fetch the on-device TL;DR, cache-first. Effect re-runs when the PR or its
   // head SHA changes so a new push refreshes the summary. Degrades silently:
   // on any failure the line simply doesn't render.
   useEffect(() => {
-    if (!tldrEnabled) {
-      setSummary(null);
-      setSummaryState('idle');
-      return;
-    }
+    if (!tldrEnabled) return;
     let cancelled = false;
     (async () => {
       const cached = await getCachedSummary(summaryCacheKey(pr));
@@ -114,13 +122,16 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
   // Reset the thread digest when the PR identity changes (a new push, or a
   // change in unresolved count). Dashboard reuses the row component by pr.id,
   // so without this a stale digest could persist across updates.
-  useEffect(() => {
+  const threadKey = `${pr.id}:${pr.headSha}:${pr.unresolvedCommentCount}`;
+  const [digestKey, setDigestKey] = useState(threadKey);
+  if (digestKey !== threadKey) {
+    setDigestKey(threadKey);
     setThreadsExpanded(false);
     setThreadSummary(null);
     setThreadState('idle');
-  }, [pr.id, pr.headSha, pr.unresolvedCommentCount]);
+  }
   const timeAgo = getTimeAgo(pr.updatedAt);
-  const isStale = stalePRDays > 0 && (Date.now() - new Date(pr.updatedAt).getTime()) > stalePRDays * 86400000;
+  const isStale = stalePRDays > 0 && (now - new Date(pr.updatedAt).getTime()) > stalePRDays * 86400000;
   // Drafts are NOT dimmed: a draft is your own active work-in-progress, not a
   // de-prioritized PR like stale/reviewed/merged ones. The ✍️ marker already
   // flags it, and dimming made users think their drafts weren't listed (#25).
@@ -230,7 +241,7 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
         className="block cursor-pointer"
       >
         <div className="flex items-start gap-2.5">
-          <span className="flex-shrink-0 mt-0.5 w-5 h-5 flex items-center justify-center text-gray-400">
+          <span className="shrink-0 mt-0.5 w-5 h-5 flex items-center justify-center text-gray-400">
             <PlatformIcon platform={pr.platform} size={18} />
           </span>
           <div className="flex-1 min-w-0">
@@ -245,7 +256,7 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
                   title={!isMergeable
                     ? [pr.isDraft && 'Draft PR', pr.hasConflicts && 'Has conflicts', pr.ciStatus === 'failed' && 'CI is failing'].filter(Boolean).join(', ')
                     : 'Merge pull request'}
-                  className={`flex-shrink-0 text-[10px] leading-none px-2 py-0.5 rounded-md font-semibold border transition-colors w-[52px] text-center ${
+                  className={`shrink-0 text-[10px] leading-none px-2 py-0.5 rounded-md font-semibold border transition-colors w-[52px] text-center ${
                     isMergeable
                       ? 'bg-[#238636] text-white border-[#1f7a32] dark:border-[#2ea043] hover:bg-[#2ea043] cursor-pointer'
                       : 'bg-gray-200 text-gray-500 border-gray-300 dark:bg-[#21262d] dark:text-[#484f58] dark:border-[#30363d] cursor-not-allowed'
@@ -255,7 +266,7 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
                 </button>
               )}
               {!pr.isMerged && mergeState === 'confirm' && (
-                <span className="flex-shrink-0 flex items-center gap-1">
+                <span className="shrink-0 flex items-center gap-1">
                   <button
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleMerge(); }}
                     className="text-[10px] leading-none px-2 py-0.5 rounded-md font-semibold border bg-[#238636] text-white border-[#2ea043] hover:bg-[#2ea043] cursor-pointer transition-colors"
@@ -271,12 +282,12 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
                 </span>
               )}
               {!pr.isMerged && mergeState === 'merging' && (
-                <span className="flex-shrink-0 text-[10px] leading-none px-2 py-0.5 rounded-md font-semibold border bg-[#21262d] text-[#58a6ff] border-[#30363d]" role="status" aria-label="Merging pull request">
+                <span className="shrink-0 text-[10px] leading-none px-2 py-0.5 rounded-md font-semibold border bg-[#21262d] text-[#58a6ff] border-[#30363d]" role="status" aria-label="Merging pull request">
                   Merging...
                 </span>
               )}
               {!pr.isMerged && mergeState === 'merged' && (
-                <span className="flex-shrink-0 flex items-center gap-1">
+                <span className="shrink-0 flex items-center gap-1">
                   <span className="text-[10px] leading-none px-2 py-0.5 rounded-md font-semibold border bg-[#8957e5] text-white border-[#8957e5]">
                     Merged
                   </span>
@@ -329,7 +340,7 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
                 </span>
               )}
               {!pr.isMerged && mergeState === 'error' && (
-                <span className="flex-shrink-0 flex items-center gap-1">
+                <span className="shrink-0 flex items-center gap-1">
                   <span className="text-[10px] text-red-400 truncate max-w-[100px]" title={mergeError}>{mergeError}</span>
                   <button
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMergeState('idle'); }}
@@ -345,7 +356,7 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
               <span className="text-gray-400 dark:text-gray-500">by {pr.author}</span>
               {stackInfo && stackInfo.total > 1 && (
                 <span
-                  className="text-[9px] px-1.5 py-px rounded bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-medium"
+                  className="text-[9px] px-1.5 py-px rounded-sm bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-medium"
                   title={parentUnmerged && parentNumber
                     ? `Stack ${stackInfo.position}/${stackInfo.total} — waiting on #${parentNumber}`
                     : parentNumber
@@ -357,30 +368,30 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
                 </span>
               )}
               {pr.isAuthor && (
-                <span className="text-[9px] px-1.5 py-px rounded bg-radar-100 dark:bg-radar-900/50 text-radar-700 dark:text-radar-400 font-medium">
+                <span className="text-[9px] px-1.5 py-px rounded-sm bg-radar-100 dark:bg-radar-900/50 text-radar-700 dark:text-radar-400 font-medium">
                   Author
                 </span>
               )}
               {pr.isReviewRequested && !pr.hasReviewed && (
-                <span className="text-[9px] px-1.5 py-px rounded bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400 font-medium">
+                <span className="text-[9px] px-1.5 py-px rounded-sm bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400 font-medium">
                   Review
                 </span>
               )}
               {pr.hasReviewed && !pr.isAuthor && (
-                <span className="text-[9px] px-1.5 py-px rounded bg-gray-100 dark:bg-gray-700/50 text-gray-500 dark:text-gray-400 font-medium">
+                <span className="text-[9px] px-1.5 py-px rounded-sm bg-gray-100 dark:bg-gray-700/50 text-gray-500 dark:text-gray-400 font-medium">
                   Reviewed
                 </span>
               )}
               {pr.isAssignedToMe && !pr.isAuthor ? (
                 <span
-                  className="text-[9px] px-1.5 py-px rounded bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-400 font-medium"
+                  className="text-[9px] px-1.5 py-px rounded-sm bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-400 font-medium"
                   title={`Assigned to ${pr.assignees?.join(', ')}`}
                 >
                   Assigned
                 </span>
               ) : !pr.isAssignedToMe && pr.assignees && pr.assignees.length > 0 && (
                 <span
-                  className="text-[9px] px-1.5 py-px rounded bg-gray-100 dark:bg-gray-700/50 text-gray-500 dark:text-gray-400 font-medium truncate max-w-[90px]"
+                  className="text-[9px] px-1.5 py-px rounded-sm bg-gray-100 dark:bg-gray-700/50 text-gray-500 dark:text-gray-400 font-medium truncate max-w-[90px]"
                   title={`Assigned to ${pr.assignees.join(', ')}`}
                 >
                   &rarr; {pr.assignees[0]}{pr.assignees.length > 1 ? ` +${pr.assignees.length - 1}` : ''}
@@ -398,8 +409,8 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
                     </button>
                   )}
                   {deployState === 'loading' && (
-                    <span className="text-[10px] leading-none px-2 py-0.5 rounded-md font-semibold border bg-[#21262d] text-[#a78bfa] border-[#30363d]" role="status" aria-label="Loading servers">
-                      <span className="inline-block w-2.5 h-2.5 border-[1.5px] border-[#a78bfa]/30 border-t-[#a78bfa] rounded-full animate-spin align-middle" />
+                    <span className="text-[10px] leading-none px-2 py-0.5 rounded-md font-semibold border bg-[#21262d] text-radar-400 border-[#30363d]" role="status" aria-label="Loading servers">
+                      <span className="inline-block w-2.5 h-2.5 border-[1.5px] border-radar-400/30 border-t-radar-400 rounded-full animate-spin align-middle" />
                     </span>
                   )}
                   {deployState === 'selecting' && (
@@ -432,8 +443,8 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
                     </>
                   )}
                   {deployState === 'deploying' && (
-                    <span className="text-[10px] leading-none px-2 py-0.5 rounded-md font-semibold border bg-[#21262d] text-[#a78bfa] border-[#30363d]" role="status" aria-label="Deploying">
-                      <span className="inline-block w-2.5 h-2.5 border-[1.5px] border-[#a78bfa]/30 border-t-[#a78bfa] rounded-full animate-spin align-middle mr-1" />
+                    <span className="text-[10px] leading-none px-2 py-0.5 rounded-md font-semibold border bg-[#21262d] text-radar-400 border-[#30363d]" role="status" aria-label="Deploying">
+                      <span className="inline-block w-2.5 h-2.5 border-[1.5px] border-radar-400/30 border-t-radar-400 rounded-full animate-spin align-middle mr-1" />
                       Deploying...
                     </span>
                   )}
@@ -540,7 +551,7 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
               title={`Deployed to ${pr.deployhqDeployment.serverName} \u2014 View in DeployHQ`}
               aria-label={`Deployed to ${pr.deployhqDeployment.serverName}`}
             >
-              <Badge className="bg-[#5740cf]/15 text-[#a78bfa] hover:bg-[#5740cf]/25 cursor-pointer transition-colors">
+              <Badge className="bg-[#5740cf]/15 text-radar-400 hover:bg-[#5740cf]/25 cursor-pointer transition-colors">
                 <span aria-hidden="true">&#x1F680;</span> {pr.deployhqDeployment.serverName}
               </Badge>
             </a>
@@ -597,7 +608,7 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
               Summarizing&hellip;
             </span>
           ) : (
-            <span className="flex-1 min-w-0 text-gray-600 dark:text-gray-400 break-words line-clamp-2" title={summary ?? undefined}>
+            <span className="flex-1 min-w-0 text-gray-600 dark:text-gray-400 wrap-break-word line-clamp-2" title={summary ?? undefined}>
               <span className="sr-only">AI summary: </span>{summary}
             </span>
           )}
@@ -624,7 +635,7 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
               </div>
               <ul className="list-disc pl-4 space-y-0.5 text-gray-600 dark:text-gray-400">
                 {toBullets(threadSummary).map((bullet, i) => (
-                  <li key={i} className="break-words">{bullet}</li>
+                  <li key={i} className="wrap-break-word">{bullet}</li>
                 ))}
               </ul>
             </div>
@@ -649,7 +660,7 @@ export default function PRItem({ pr, stalePRDays, pinned, onMerged, focused, sta
             <span aria-hidden="true">{expanded ? '\u25BE' : '\u25B8'}</span> {expanded ? 'Hide description' : 'Show description'}
           </button>
           {expanded && (
-            <div className="mt-1 text-[11px] text-gray-600 dark:text-gray-400 leading-relaxed whitespace-pre-wrap break-words max-h-[120px] overflow-y-auto pr-2">
+            <div className="mt-1 text-[11px] text-gray-600 dark:text-gray-400 leading-relaxed whitespace-pre-wrap wrap-break-word max-h-[120px] overflow-y-auto pr-2">
               {description.length > 500 ? `${description.slice(0, 500)}…` : description}
             </div>
           )}

@@ -186,8 +186,8 @@ To set up: go to **Settings > Accounts > DeployHQ > Connect**, enter your accoun
 
 ## Tech stack
 
-- TypeScript, React 18, Tailwind CSS 3
-- Vite 5 with [@crxjs/vite-plugin](https://crxjs.dev/vite-plugin)
+- TypeScript, React 19, Tailwind CSS 4
+- Vite 8 with [vite-plugin-web-extension](https://vite-plugin-web-extension.aklinker1.io/)
 - Chrome Manifest V3
 - GitHub REST + GraphQL, GitLab REST, Bitbucket REST APIs
 

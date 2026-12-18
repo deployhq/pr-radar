@@ -199,7 +199,7 @@ export default function Setup({ onComplete }: SetupProps) {
                       onChange={(e) => setBbEmail(e.target.value)}
                       placeholder="Bitbucket email address"
                       aria-label="Bitbucket email address"
-                      className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-600 outline-none focus:border-radar-500"
+                      className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-600 outline-hidden focus:border-radar-500"
                       autoFocus
                     />
                   )}
@@ -209,7 +209,7 @@ export default function Setup({ onComplete }: SetupProps) {
                     onChange={(e) => setToken(e.target.value)}
                     placeholder={cfg.placeholder}
                     aria-label={`${PLATFORM_LABELS[cfg.platform]} personal access token`}
-                    className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-600 outline-none focus:border-radar-500"
+                    className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-600 outline-hidden focus:border-radar-500"
                     autoFocus={cfg.platform !== 'bitbucket'}
                   />
                   <a
@@ -224,7 +224,7 @@ export default function Setup({ onComplete }: SetupProps) {
                     <p className="text-[10px] text-gray-500 dark:text-gray-400 font-medium mb-1.5">Required scopes</p>
                     {cfg.scopes.map((scope) => (
                       <div key={scope.name} className="py-0.5">
-                        <code className="text-[10px] text-radar-600 dark:text-radar-400 bg-gray-100 dark:bg-gray-800 px-1 py-px rounded">
+                        <code className="text-[10px] text-radar-600 dark:text-radar-400 bg-gray-100 dark:bg-gray-800 px-1 py-px rounded-sm">
                           {scope.name}
                         </code>
                       </div>

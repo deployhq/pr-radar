@@ -75,7 +75,11 @@ export default function Repos() {
   const [platformFilter, setPlatformFilter] = useState<Platform | 'all'>('all');
   const [connectedPlatforms, setConnectedPlatforms] = useState<Set<Platform>>(new Set());
   const [showAdd, setShowAdd] = useState(false);
-  const [addPlatform, setAddPlatform] = useState<Platform>('github');
+  const [addPlatformChoice, setAddPlatform] = useState<Platform>('github');
+  // Keep the "add by name" platform pointed at a connected platform.
+  const addPlatform = connectedPlatforms.has(addPlatformChoice)
+    ? addPlatformChoice
+    : (['github', 'gitlab', 'bitbucket'] as Platform[]).find((p) => connectedPlatforms.has(p)) ?? addPlatformChoice;
   const [addValue, setAddValue] = useState('');
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
@@ -141,14 +145,6 @@ export default function Repos() {
       chrome.storage.onChanged.removeListener(onStorageChange);
     };
   }, []);
-
-  // Keep the "add by name" platform pointed at a connected platform.
-  useEffect(() => {
-    const first = (['github', 'gitlab', 'bitbucket'] as Platform[]).find((p) =>
-      connectedPlatforms.has(p),
-    );
-    if (first && !connectedPlatforms.has(addPlatform)) setAddPlatform(first);
-  }, [connectedPlatforms, addPlatform]);
 
   async function handleAddRepo(e: React.FormEvent) {
     e.preventDefault();
@@ -242,7 +238,7 @@ export default function Repos() {
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             aria-label="Filter repositories"
-            className="flex-1 bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-900 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-600 outline-none focus:border-radar-500"
+            className="flex-1 bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-900 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-600 outline-hidden focus:border-radar-500"
           />
         </div>
         {connectedPlatforms.size > 1 && (
@@ -318,7 +314,7 @@ export default function Repos() {
                       value={addPlatform}
                       onChange={(e) => setAddPlatform(e.target.value as Platform)}
                       aria-label="Platform for the repo to add"
-                      className="bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md px-1.5 py-1.5 text-xs text-gray-900 dark:text-gray-200 outline-none focus:border-radar-500"
+                      className="bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md px-1.5 py-1.5 text-xs text-gray-900 dark:text-gray-200 outline-hidden focus:border-radar-500"
                     >
                       {(['github', 'gitlab', 'bitbucket'] as Platform[])
                         .filter((p) => connectedPlatforms.has(p))
@@ -342,12 +338,12 @@ export default function Repos() {
                           : 'owner/repo'
                     }
                     aria-label="Repository name to add"
-                    className="flex-1 min-w-0 bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-900 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-600 outline-none focus:border-radar-500"
+                    className="flex-1 min-w-0 bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-900 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-600 outline-hidden focus:border-radar-500"
                   />
                   <button
                     type="submit"
                     disabled={adding || !addValue.trim()}
-                    className="flex-shrink-0 text-[11px] px-2.5 py-1.5 rounded-md bg-radar-600 text-white disabled:opacity-50 hover:bg-radar-500 transition-colors"
+                    className="shrink-0 text-[11px] px-2.5 py-1.5 rounded-md bg-radar-600 text-white disabled:opacity-50 hover:bg-radar-500 transition-colors"
                   >
                     {adding ? 'Adding…' : 'Add'}
                   </button>
@@ -358,7 +354,7 @@ export default function Repos() {
                       setAddValue('');
                       setAddError(null);
                     }}
-                    className="flex-shrink-0 text-[11px] px-1.5 py-1.5 text-gray-500 hover:text-gray-400"
+                    className="shrink-0 text-[11px] px-1.5 py-1.5 text-gray-500 hover:text-gray-400"
                   >
                     Cancel
                   </button>
@@ -406,7 +402,7 @@ export default function Repos() {
               >
                 <span
                   aria-hidden="true"
-                  className={`w-4 h-4 rounded flex-shrink-0 flex items-center justify-center text-[10px] border transition-colors ${
+                  className={`w-4 h-4 rounded shrink-0 flex items-center justify-center text-[10px] border transition-colors ${
                     repo.enabled
                       ? 'bg-radar-600 border-radar-600 text-white'
                       : 'bg-gray-100 dark:bg-gray-800 border-gray-300 dark:border-gray-600'
@@ -417,13 +413,13 @@ export default function Repos() {
                 <span className="flex-1 text-[13px] text-gray-900 dark:text-gray-200 truncate">
                   {repo.fullName}
                 </span>
-                <span className="flex-shrink-0 text-gray-600">
+                <span className="shrink-0 text-gray-600">
                   <PlatformIcon platform={repo.platform} size={14} />
                 </span>
                 {repo.enabled && (
                   <button
                     onClick={(e) => handleTogglePin(e, repo.fullName, repo.platform)}
-                    className={`flex-shrink-0 text-sm transition-colors ${
+                    className={`shrink-0 text-sm transition-colors ${
                       repo.pinned
                         ? 'text-yellow-500 dark:text-yellow-400'
                         : 'text-gray-300 dark:text-gray-700 hover:text-gray-400 dark:hover:text-gray-500'
@@ -444,7 +440,7 @@ export default function Repos() {
                 <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
                   <span className="text-gray-700 dark:text-gray-300 font-medium">Missing GitHub repos?</span>{' '}
                   We recommend using a <span className="text-gray-700 dark:text-gray-300">classic token</span> with
-                  the <code className="text-radar-600 dark:text-radar-400 bg-gray-100 dark:bg-gray-900 px-1 py-0.5 rounded text-[10px]">repo</code> scope.
+                  the <code className="text-radar-600 dark:text-radar-400 bg-gray-100 dark:bg-gray-900 px-1 py-0.5 rounded-sm text-[10px]">repo</code> scope.
                   Fine-grained tokens may not show all org repos.
                 </p>
                 <a
@@ -461,7 +457,7 @@ export default function Repos() {
               <div className="mt-4 mb-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
                 <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
                   <span className="text-gray-700 dark:text-gray-300 font-medium">Missing GitLab projects?</span>{' '}
-                  Your token needs the <code className="text-radar-600 dark:text-radar-400 bg-gray-100 dark:bg-gray-900 px-1 py-0.5 rounded text-[10px]">read_api</code> scope
+                  Your token needs the <code className="text-radar-600 dark:text-radar-400 bg-gray-100 dark:bg-gray-900 px-1 py-0.5 rounded-sm text-[10px]">read_api</code> scope
                   to access private projects and merge requests.
                 </p>
                 <a

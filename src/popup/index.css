@@ -1,6 +1,52 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Scan only extension sources: automatic detection would also pick up docs,
+   mockups and untracked build output, making the shipped CSS depend on disk. */
+@import 'tailwindcss' source(none);
+@source '../';
+@source '../../popup.html';
+
+/* :where() keeps dark: at single-class specificity so focus:/hover: still win. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial,
+    sans-serif;
+
+  --color-radar-50: #f5f3ff;
+  --color-radar-100: #ede9fe;
+  --color-radar-200: #ddd6fe;
+  --color-radar-300: #c4b5fd;
+  --color-radar-400: #a78bfa;
+  --color-radar-500: #8b5cf6;
+  --color-radar-600: #7c3aed;
+  --color-radar-700: #6d28d9;
+  --color-radar-800: #5b21b6;
+  --color-radar-900: #4c1d95;
+  --color-radar-950: #2e1065;
+
+  --color-success: #22c55e;
+  --color-danger: #ef4444;
+  --color-warning: #f59e0b;
+}
+
+/*
+  Tailwind v3 preflight defaults that v4 dropped: gray-200 borders (v4 uses
+  currentcolor) and pointer cursors on buttons (v4 uses default).
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 html, body {
   margin: 0;

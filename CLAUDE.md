@@ -7,7 +7,7 @@ tags:
   - keyboard shortcuts
 tools:
   - Vite
-  - React 18
+  - React 19
   - TypeScript
   - Tailwind CSS
   - ESLint
@@ -65,8 +65,9 @@ To update: rebuild, then click refresh on the extension card (or remove + re-add
 
 ## Tech Stack
 
-- **TypeScript**, **React 18**, **Tailwind CSS 3**
-- **Vite 5** with `@crxjs/vite-plugin` for Chrome extension bundling
+- **TypeScript**, **React 19**, **Tailwind CSS 4** (CSS-first config in `src/popup/index.css`, no `tailwind.config`)
+- **Vite 8** with `vite-plugin-web-extension` for multi-browser extension bundling
+- **Node 22.12+** (`engines` in package.json; `.nvmrc` pins 24, which CI reads via `node-version-file`)
 - **Manifest V3** (required for Chrome Web Store)
 
 ## Architecture
@@ -211,7 +212,7 @@ The extension works fully without DeployHQ. This integration is entirely opt-in 
 
 - **CI**: GitHub Actions runs lint + typecheck + build on push/PR
 - **CWS publish**: Triggered on `v*` tags via `chrome-webstore-upload-cli`
-- **Firefox publish**: Triggered on `v*` tags via `web-ext-submit`
+- **Firefox publish**: Triggered on `v*` tags via `web-ext sign --channel listed`
 - **Edge publish**: Triggered on `v*` tags via `edge-webstore-upload`
 - **Secrets needed (Chrome)**: `CWS_EXTENSION_ID`, `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`
 - **Secrets needed (Firefox)**: `AMO_JWT_ISSUER`, `AMO_JWT_SECRET`

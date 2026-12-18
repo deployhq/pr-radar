@@ -55,7 +55,7 @@ function shouldNotifyCI(prev: NotifiedCIState, current: NotifiedCIState): boolea
 }
 
 async function getLastCommentCounts(): Promise<Record<string, number>> {
-  const result = await chrome.storage.local.get(COMMENT_CACHE_KEY);
+  const result = await chrome.storage.local.get<Record<string, Record<string, number> | undefined>>(COMMENT_CACHE_KEY);
   return result[COMMENT_CACHE_KEY] ?? {};
 }
 

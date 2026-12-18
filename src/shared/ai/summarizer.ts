@@ -59,7 +59,7 @@ export function threadSummaryCacheKey(
 }
 
 async function readCache(): Promise<SummaryCache> {
-  const result = await chrome.storage.local.get(AI_SUMMARY_CACHE_KEY);
+  const result = await chrome.storage.local.get<Record<string, SummaryCache | undefined>>(AI_SUMMARY_CACHE_KEY);
   return result[AI_SUMMARY_CACHE_KEY] ?? {};
 }
 

@@ -85,7 +85,7 @@ export default function App() {
         </span>
         {view.type === 'dashboard' && (
           <span className="text-gray-400 dark:text-gray-600">
-            Press <kbd className="px-1 py-px rounded bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400 font-mono text-[10px]">?</kbd> for shortcuts
+            Press <kbd className="px-1 py-px rounded-sm bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400 font-mono text-[10px]">?</kbd> for shortcuts
           </span>
         )}
       </footer>

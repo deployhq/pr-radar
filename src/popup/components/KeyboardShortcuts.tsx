@@ -43,7 +43,7 @@ export default function KeyboardShortcuts({ onClose }: KeyboardShortcutsProps) {
                 {s.keys.map((key, i) => (
                   <span key={i}>
                     {i > 0 && <span className="text-[10px] text-gray-400 dark:text-gray-600 mx-0.5">/</span>}
-                    <kbd className="text-[11px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-mono">
+                    <kbd className="text-[11px] px-1.5 py-0.5 rounded-sm bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-mono">
                       {key}
                     </kbd>
                   </span>

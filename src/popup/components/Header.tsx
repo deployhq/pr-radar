@@ -25,7 +25,7 @@ export default function Header({ view, onNavigate, theme, onThemeToggle }: Heade
             &larr;
           </button>
         ) : (
-          <img src={chrome.runtime.getURL('icons/icon-48.png')} alt="PR Radar" className="w-5 h-5 rounded" />
+          <img src={chrome.runtime.getURL('icons/icon-48.png')} alt="PR Radar" className="w-5 h-5 rounded-sm" />
         )}
         <span className="font-bold text-[15px] text-gray-900 dark:text-gray-100">{title}</span>
         {!showBack && (

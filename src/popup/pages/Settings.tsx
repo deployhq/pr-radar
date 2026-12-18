@@ -146,7 +146,7 @@ export default function Settings({ onNavigate, theme, onThemeChange }: SettingsP
                   aria-pressed={active}
                   className={`text-[11px] px-2.5 py-1 rounded transition-colors capitalize ${
                     active
-                      ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 shadow-sm'
+                      ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 shadow-xs'
                       : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                   }`}
                 >
@@ -193,7 +193,7 @@ export default function Settings({ onNavigate, theme, onThemeChange }: SettingsP
                 }}
                 className={`text-[11px] px-2.5 py-1 rounded transition-colors capitalize ${
                   theme === mode
-                    ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 shadow-sm'
+                    ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 shadow-xs'
                     : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                 }`}
               >
@@ -552,7 +552,7 @@ function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onCh
       disabled={disabled}
       aria-label={label}
       onClick={() => { if (!disabled) onChange(!checked); }}
-      className={`relative flex-shrink-0 w-9 h-5 rounded-full transition-colors ${
+      className={`relative shrink-0 w-9 h-5 rounded-full transition-colors ${
         disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
       } ${checked ? 'bg-radar-600' : 'bg-gray-300 dark:bg-gray-700'}`}
     >
